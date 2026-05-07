@@ -1168,7 +1168,8 @@ export default {
                     return;
                 }
                 let acceptedMimes = self.config.uploader.media_types.split(',');
-                let validated = $.inArray(file.type, acceptedMimes);
+                let resolvedType = file.type || ({heic:'image/heic',heif:'image/heif',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp',avif:'image/avif',mp4:'video/mp4',mov:'video/quicktime',m4v:'video/x-m4v'})[(file.name || '').split('.').pop().toLowerCase()] || '';
+                let validated = $.inArray(resolvedType, acceptedMimes);
                 if(validated == -1) {
                     swal('Invalid File Type', 'The file you are trying to add is not a valid mime type. Please upload a '+self.config.uploader.media_types+' only.', 'error');
                     self.page = 2;

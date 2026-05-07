@@ -399,7 +399,7 @@
 						self.page = 2;
 						return;
 					}
-					let type = io.type;
+					let type = io.type || ({heic:'image/heic',heif:'image/heif',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp',avif:'image/avif',mp4:'video/mp4',mov:'video/quicktime',m4v:'video/x-m4v'})[(io.name || '').split('.').pop().toLowerCase()] || '';
 					let validated = $.inArray(type, self.mimes);
 					if(validated == -1) {
 						swal('Invalid File Type', 'The file you are trying to add is not a valid mime type. Please upload a '+self.mimes+' only.', 'error');

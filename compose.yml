@@ -1,7 +1,6 @@
 services:
-## MariaDB and Redis (optional)
   db:
-    image: mysql:9
+    image: mysql:8.0
     container_name: pixelfed-db
     restart: unless-stopped
     env_file:
@@ -11,16 +10,19 @@ services:
       MYSQL_USER: ${DB_USERNAME}
       MYSQL_PASSWORD: ${DB_PASSWORD}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
     volumes:
-      - ./mysql-9-data:/var/lib/mysql
+      - /srv/apps/pixelfed/mysql-data:/var/lib/mysql
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
       interval: 10s
       timeout: 5s
-      retries: 3
-      start_period: 30s
+      retries: 5
+      start_period: 40s
     networks:
-      - pixelfed-network
+      - pixelfed-internal
 
   redis:
     image: redis:7-alpine
@@ -28,37 +30,35 @@ services:
     restart: unless-stopped
     command: redis-server --appendonly yes
     volumes:
-      - ./redis-data:/data
+      - /srv/apps/pixelfed/redis-data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 3s
-      retries: 3
+      retries: 5
       start_period: 10s
     networks:
-      - pixelfed-network
+      - pixelfed-internal
 
-## Pixelfed containers - App (Web/API), Horizon Queue, Scheduled task.
   pixelfed:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: pixelfed-app
     restart: unless-stopped
-    ports:
-      - "8080:8080"
     env_file:
       - .env
     environment:
-      # SSL Configuration (handled by reverse proxy)
       SSL_MODE: "off"
+      HEALTHCHECK_PATH: "/api/v1/instance"
+      NGINX_CLIENT_MAX_BODY_SIZE: "2048M"
 
-      # PHP Configuration
-      PHP_POST_MAX_SIZE: "500M"
-      PHP_UPLOAD_MAX_FILE_SIZE: "500M"
+      PHP_POST_MAX_SIZE: "2048M"
+      PHP_UPLOAD_MAX_FILE_SIZE: "2048M"
+      PHP_MEMORY_LIMIT: "1024M"
+      PHP_MAX_EXECUTION_TIME: "900"
       PHP_OPCACHE_ENABLE: "1"
-      
-      # Laravel Auto-run Configuration
+
       AUTORUN_ENABLED: "true"
       AUTORUN_LARAVEL_MIGRATION: "true"
       AUTORUN_LARAVEL_MIGRATION_ISOLATION: "true"
@@ -67,15 +67,20 @@ services:
       AUTORUN_LARAVEL_ROUTE_CACHE: "true"
       AUTORUN_LARAVEL_VIEW_CACHE: "true"
       AUTORUN_LARAVEL_CONFIG_CACHE: "true"
-
+    ports:
+      # Bind only to the Docker host LAN address if this VM/server has 192.168.1.x.
+      # Caddy at 192.168.1.6 should reverse proxy to http://<pixelfed-vm-ip>:8080.
+      - "8080:8080"
     volumes:
-      - ./storage:/var/www/html/storage
-      - ./bootstrap/cache:/var/www/html/bootstrap/cache
+      - /srv/apps/pixelfed/storage:/var/www/html/storage
+      - /srv/apps/pixelfed/bootstrap-cache:/var/www/html/bootstrap/cache
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
-      - pixelfed-network
+      - pixelfed-internal
 
   horizon:
     build:
@@ -87,7 +92,6 @@ services:
     env_file:
       - .env
     environment:
-      # Laravel Auto-run Configuration
       AUTORUN_ENABLED: "false"
       AUTORUN_LARAVEL_MIGRATION: "false"
       AUTORUN_LARAVEL_MIGRATION_ISOLATION: "false"
@@ -96,22 +100,27 @@ services:
       AUTORUN_LARAVEL_ROUTE_CACHE: "false"
       AUTORUN_LARAVEL_VIEW_CACHE: "false"
       AUTORUN_LARAVEL_CONFIG_CACHE: "true"
-      PHP_POST_MAX_SIZE: "500M"
-      PHP_UPLOAD_MAX_FILE_SIZE: "500M"
+
+      PHP_POST_MAX_SIZE: "2048M"
+      PHP_UPLOAD_MAX_FILE_SIZE: "2048M"
+      PHP_MEMORY_LIMIT: "1024M"
+      PHP_MAX_EXECUTION_TIME: "900"
       PHP_OPCACHE_ENABLE: "1"
     volumes:
-      - ./storage:/var/www/html/storage
-      - ./bootstrap/cache:/var/www/html/bootstrap/cache
+      - /srv/apps/pixelfed/storage:/var/www/html/storage
+      - /srv/apps/pixelfed/bootstrap-cache:/var/www/html/bootstrap/cache
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "php", "artisan", "horizon:status"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
+      interval: 30s
+      timeout: 10s
+      retries: 5
     networks:
-      - pixelfed-network
+      - pixelfed-internal
 
   scheduler:
     build:
@@ -124,7 +133,6 @@ services:
     env_file:
       - .env
     environment:
-      # Laravel Auto-run Configuration
       AUTORUN_ENABLED: "false"
       AUTORUN_LARAVEL_MIGRATION: "false"
       AUTORUN_LARAVEL_MIGRATION_ISOLATION: "false"
@@ -133,21 +141,28 @@ services:
       AUTORUN_LARAVEL_ROUTE_CACHE: "false"
       AUTORUN_LARAVEL_VIEW_CACHE: "false"
       AUTORUN_LARAVEL_CONFIG_CACHE: "true"
-      PHP_POST_MAX_SIZE: "500M"
-      PHP_UPLOAD_MAX_FILE_SIZE: "500M"
+
+      PHP_POST_MAX_SIZE: "2048M"
+      PHP_UPLOAD_MAX_FILE_SIZE: "2048M"
+      PHP_MEMORY_LIMIT: "1024M"
+      PHP_MAX_EXECUTION_TIME: "900"
       PHP_OPCACHE_ENABLE: "1"
     volumes:
-      - ./storage:/var/www/html/storage
-      - ./bootstrap/cache:/var/www/html/bootstrap/cache
+      - /srv/apps/pixelfed/storage:/var/www/html/storage
+      - /srv/apps/pixelfed/bootstrap-cache:/var/www/html/bootstrap/cache
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "healthcheck-schedule"]
-      start_period: 10s
+      test: ["CMD-SHELL", "pgrep -f 'schedule:work' >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     networks:
-      - pixelfed-network
+      - pixelfed-internal
 
 networks:
-  pixelfed-network:
+  pixelfed-internal:
     driver: bridge

@@ -12,7 +12,9 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Purify;
 
 class RemoteOidcController extends Controller
@@ -65,11 +67,32 @@ class RemoteOidcController extends Controller
 
         abort_if(EmailService::isBanned($userInfoData['email']), 400, 'Banned email.');
 
-        $user = $this->createUser([
-            'username' => $userInfoData[config('remote-auth.oidc.field_username')],
-            'name' => $userInfoData['name'] ?? $userInfoData['display_name'] ?? $userInfoData[config('remote-auth.oidc.field_username')] ?? null,
-            'email' => $userInfoData['email'],
-        ]);
+        if ($existing = User::where('email', $userInfoData['email'])->first()) {
+            UserOidcMapping::create([
+                'user_id' => $existing->id,
+                'oidc_id' => $userInfoId,
+            ]);
+            $this->guarder()->login($existing);
+
+            return redirect('/');
+        }
+
+        try {
+            $user = $this->createUser([
+                'username' => $userInfoData[config('remote-auth.oidc.field_username')],
+                'name' => $userInfoData['name'] ?? $userInfoData['display_name'] ?? $userInfoData[config('remote-auth.oidc.field_username')] ?? null,
+                'email' => $userInfoData['email'],
+            ]);
+        } catch (ValidationException $e) {
+            Log::error('OIDC sign-in failed validation', [
+                'oidc_id' => $userInfoId,
+                'email' => $userInfoData['email'] ?? null,
+                'username' => $userInfoData[config('remote-auth.oidc.field_username')] ?? null,
+                'errors' => $e->errors(),
+            ]);
+
+            return redirect('/login')->withErrors($e->validator);
+        }
 
         UserOidcMapping::create([
             'user_id' => $user->id,

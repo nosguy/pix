@@ -128,5 +128,14 @@ return [
          *   Default is 'sub' (subject) which is standard in OIDC implementations
          */
         'field_id' => env('PF_OIDC_FIELD_ID', 'sub'),
+
+        /*
+         *   Only OIDC
+         *
+         *   When true, the local email/password form (and Mastodon login, if enabled)
+         *   is hidden on the login page so OIDC is the only visible option.
+         *   The /login POST route still exists — this is UI-only.
+         */
+        'only_oidc' => env('PF_OIDC_ONLY', false),
     ],
 ];

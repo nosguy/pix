@@ -192,13 +192,11 @@ class Image
                         unlink($tempFile);
                         $tempFile = null;
                     }
-                } catch (\Exception $e) {
+                } catch (\Throwable $e) {
                     if ($tempFile && file_exists($tempFile)) {
                         unlink($tempFile);
                     }
-                    if (config('app.dev_log')) {
-                        Log::info('EXIF extraction failed: '.$e->getMessage());
-                    }
+                    Log::warning("EXIF extraction failed for media id={$media->id}: ".$e->getMessage());
                 }
             }
 
@@ -291,10 +289,8 @@ class Image
                 StatusService::del($media->status_id);
             }
 
-        } catch (\Exception $e) {
-            if (config('app.dev_log')) {
-                Log::info('MediaResizeException: '.$e->getMessage().' | Could not process media id: '.$media->id);
-            }
+        } catch (\Throwable $e) {
+            Log::error("MediaResize failed for media id={$media->id} mime={$media->mime} thumbnail=".($thumbnail ? '1' : '0').': '.get_class($e).': '.$e->getMessage());
         }
     }
 
@@ -329,10 +325,8 @@ class Image
                 $media->blurhash = $blurhash;
                 $media->save();
             }
-        } catch (\Exception $e) {
-            if (config('app.dev_log')) {
-                Log::info('Blurhash generation failed: '.$e->getMessage());
-            }
+        } catch (\Throwable $e) {
+            Log::warning("Blurhash generation failed for media id={$media->id}: ".$e->getMessage());
         }
     }
 }

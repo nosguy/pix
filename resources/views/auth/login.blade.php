@@ -19,6 +19,8 @@
                     @endforeach
                 @endif
                 <div class="card-body">
+                    @php($oidcOnly = config('remote-auth.oidc.enabled') && config('remote-auth.oidc.only_oidc'))
+                    @unless($oidcOnly)
                     <form method="POST" action="{{ route('login') }}">
                         @csrf
 
@@ -110,18 +112,20 @@
                         </div>
                     </form>
                     @endif
+                    @endunless
 
                     @if( config('remote-auth.oidc.enabled') )
-                    <hr>
+                    @unless($oidcOnly)<hr>@endunless
                     <div class="form-group row mb-0">
                         <div class="col-md-12">
-                            <a href="/auth/oidc/start" class="btn btn-primary btn-sm btn-block rounded-pill font-weight-bold" style="background: linear-gradient(#6364FF, #563ACC);">
-                                Sign-in with OIDC
+                            <a href="/auth/oidc/start" class="btn btn-primary {{ $oidcOnly ? 'btn-lg' : 'btn-sm' }} btn-block rounded-pill font-weight-bold" style="background: linear-gradient(#6364FF, #563ACC);">
+                                Login with Owl Cottage ID
                             </a>
                         </div>
                     </div>
                     @endif
 
+                    @unless($oidcOnly)
                     @if((bool) config_cache('pixelfed.open_registration') || (bool) config_cache('instance.curated_registration.enabled'))
                     <hr>
 
@@ -129,6 +133,7 @@
                         <a href="/register">{{ __("auth.register")}}</a>
                     </p>
                     @endif
+                    @endunless
                 </div>
             </div>
         </div>

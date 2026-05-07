@@ -65,10 +65,8 @@ class ImageThumbnail implements ShouldQueue
         try {
             $img = new Image;
             $img->resizeThumbnail($media);
-        } catch (\Exception $e) {
-            if (config('app.dev_log')) {
-                Log::error('Thumbnail generation failed: '.$e->getMessage());
-            }
+        } catch (\Throwable $e) {
+            Log::error("ImageThumbnail failed for media id={$media->id} mime={$media->mime}: ".get_class($e).': '.$e->getMessage());
 
             return;
         }

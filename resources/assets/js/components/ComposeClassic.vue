@@ -323,7 +323,7 @@ export default {
 						swal('Error', 'You can only upload ' + self.config.uploader.album_limit + ' photos per album', 'error');
 						return;
 					}
-					let type = io.type;
+					let type = io.type || ({heic:'image/heic',heif:'image/heif',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp',avif:'image/avif',mp4:'video/mp4',mov:'video/quicktime',m4v:'video/x-m4v'})[(io.name || '').split('.').pop().toLowerCase()] || '';
 					let acceptedMimes = self.config.uploader.media_types.split(',');
 					let validated = $.inArray(type, acceptedMimes);
 					if(validated == -1) {
